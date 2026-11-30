@@ -62,6 +62,7 @@ class VideoStream:
         self.latest_ts = 0.0
         self.viewers = 0
         self.last_used = time.time()
+        self.last_start = 0.0
         self._proc: subprocess.Popen | None = None
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -85,6 +86,7 @@ class VideoStream:
             cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0,
         )
         self._stop.clear()
+        self.last_start = time.time()
         self._reader = threading.Thread(target=self._read_loop, daemon=True)
         self._reader.start()
         log.info("视频流转码启动 video=%s", self.video_id)
@@ -187,6 +189,26 @@ class StreamRegistry:
                 for vid in dead:
                     self._streams.pop(vid).stop()
                     log.info("视频流空闲回收 video=%s", vid)
+
+                # 相机/网关偶发断开时 ffmpeg 会退出；以前只能等浏览器报错重连，
+                # 现在由看门狗自动重拉，前端不必感知。
+                for vid, s in list(self._streams.items()):
+                    if now - s.last_used > IDLE_SECONDS:
+                        continue
+                    hung = (not s.latest_ts and now - s.last_start > 12) or (
+                        s.latest_ts and now - s.latest_ts > 12)
+                    if s.running and not hung:
+                        continue
+                    if now - s.last_start < 10:   # 退避，避免相机离线时每 5 秒杀一次
+                        continue
+                    log.warning("视频流自动重连 video=%s running=%s age=%.1fs",
+                                vid, s.running, now - s.latest_ts if s.latest_ts else -1)
+                    try:
+                        s.stop()
+                        s.start()
+                        s.last_used = now
+                    except Exception:  # noqa: BLE001
+                        log.warning("视频流重连失败 video=%s", vid, exc_info=True)
 
     def stats(self) -> list[dict]:
         with self._lock:

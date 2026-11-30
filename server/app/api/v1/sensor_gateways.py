@@ -21,7 +21,7 @@ router = APIRouter(prefix="/sensor-gateways", tags=["sensor-gateways"])
 
 class GatewayIn(BaseModel):
     name: str = Field(min_length=1, max_length=64)
-    protocol: str = Field(pattern="^(modbus|mqtt)$")
+    protocol: str = Field(pattern="^(modbus|mqtt|modbus_rtu_ssh)$")
     host: str = Field(min_length=1, max_length=64)
     port: int = 502
     unit_id: int = 1
@@ -51,8 +51,10 @@ def _out(g: SensorGateway) -> dict:
 def _validate(db: Session, body: GatewayIn) -> None:
     if body.protocol == "mqtt" and not body.topic:
         raise BadRequest("MQTT 网关必须填订阅主题", code="NO_TOPIC")
-    if body.protocol == "modbus" and not body.mapping:
+    if body.protocol in ("modbus", "modbus_rtu_ssh") and not body.mapping:
         raise BadRequest("Modbus 网关必须配置寄存器映射", code="NO_MAPPING")
+    if body.protocol == "modbus_rtu_ssh" and not body.topic:
+        raise BadRequest("SSH 串口网关必须填串口设备，如 /dev/ttyUSB0", code="NO_DEVICE")
     if isinstance(body.mapping, list):
         for m in body.mapping:
             if "sensor_id" not in m or "register" not in m:

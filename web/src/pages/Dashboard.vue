@@ -799,6 +799,8 @@ const imageUrl = computed(() => (robot.currentMap && deviceId.value
   : ''))
 // 地图面板 2D/3D 切换：2D 负责点选，3D 负责看空间关系（GLM/豆包建议的共存方式）
 const viewMode = ref<'2d' | '3d'>('3d')
+// 可见光/热红外与地图换位：默认视频在左，切换后地图在左、视频在中间大区
+const videoLeft = ref(true)
 
 const clock = computed(() => {
   const d = now.value
@@ -1127,7 +1129,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 主体：左视频 / 中地图 / 右统计 -->
-    <div class="body">
+    <div class="body" :class="{ swap: !videoLeft }">
       <aside class="col left">
         <ScadaPanel title="可见光视频" tone="cyan" class="grow" body-class="no-pad">
           <div class="embed">
@@ -1265,6 +1267,8 @@ onBeforeUnmount(() => {
             />
             <Twin v-if="viewMode === '3d' && deviceId" :key="`${siteStore.currentSiteId}-${deviceId}-${robot.currentMap}`" compact />
             <div class="view-toggle">
+              <button type="button" class="swap-btn" title="交换可见光视频与地图的位置"
+                      @click="videoLeft = !videoLeft">{{ videoLeft ? '视频靠左' : '地图靠左' }}</button>
               <button type="button" :class="{ on: viewMode === '2d' }" @click="viewMode = '2d'">2D</button>
               <button type="button" :class="{ on: viewMode === '3d' }" @click="viewMode = '3d'">3D</button>
             </div>
@@ -1758,6 +1762,12 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 .body { min-height: 0; }
+/* 换位：地图占左窄栏，视频进中间大区；右栏不动 */
+.col.left { order: 1; }
+.col.center { order: 2; }
+.col.right { order: 3; }
+.body.swap .col.center { order: 1; }
+.body.swap .col.left { order: 2; }
 .col { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .grow { flex: 1; min-height: 0; }
 .left .panel.grow { flex: 1 1 0; }   /* 可见光/热红外等高 */
@@ -2220,6 +2230,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 .view-toggle button.on { background: rgba(0, 168, 255, .25); color: #fff; }
+.view-toggle .swap-btn { border-right: 1px solid rgba(0, 168, 255, .25); font-size: 11px; padding: 3px 7px; }
 .move-pad {
   position: relative; width: 150px; height: 150px; margin: 0 auto;
   display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
