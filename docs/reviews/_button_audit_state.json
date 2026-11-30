@@ -1,0 +1,33 @@
+{
+  "db": "D:\\Desktop\\防爆机器人\\server\\data\\app.db",
+  "backup": "D:\\Desktop\\防爆机器人\\server\\data\\backups\\app-audit-buttons-20261110-122328-pre.db",
+  "backup_bytes": 38428672,
+  "stamp": "20261110-122328",
+  "counts_before": {
+    "user": 5,
+    "work_order": 205,
+    "inspection_task": 2,
+    "task_template": 9,
+    "task_run": 24,
+    "video_source": 4,
+    "notify_channel": 2,
+    "peripheral": 18,
+    "sensor": 14,
+    "sensor_gateway": 2,
+    "platform_map": 4,
+    "point_draft": 6,
+    "record_plan": 0,
+    "alarm_record": 256,
+    "message_record": 426,
+    "operation_log": 1719,
+    "setting": 16,
+    "robot": 3,
+    "api_client": 4,
+    "device_credential": 0,
+    "ai_result": 1,
+    "inspection_item": 4,
+    "inspection_plan": 1,
+    "resource_lock": 0
+  },
+  "started_at": "2026-11-10T12:23:28+0800"
+}

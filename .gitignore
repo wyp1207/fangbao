@@ -11,6 +11,10 @@ server/data/
 probe_out/
 _backup/
 
+# 交接归档与源码包（只留在本机，不进仓库）
+归档/
+交付包/
+
 # 前端
 node_modules/
 web/dist/
