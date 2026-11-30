@@ -1793,8 +1793,8 @@ onBeforeUnmount(() => {
 .body {
   position: relative;
   display: grid;
-  /* 可见光与地图等宽；换位只交换这两个面板，热红外留在左栏 */
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) clamp(330px, 22.9vw, 411px);
+  /* 换位时地图占原来可见光的窄栏，可见光拿到地图的大区；热红外/实时控制不动 */
+  grid-template-columns: clamp(388px, 26.9vw, 477px) minmax(0, 1fr) clamp(330px, 22.9vw, 411px);
   grid-template-rows: minmax(0, 1fr);
   gap: 10px;
   padding: 10px 12px;
