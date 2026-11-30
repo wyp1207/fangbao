@@ -579,6 +579,10 @@ async function loadVideoRows(seq: number) {
     const rows = await api.videos(id)
     if (seq !== videoSeq) return
     videoRows.value = rows as never
+    // 视频源列表（尤其 X30）可能十几秒才回来；首帧看门狗从这一刻开始计时，
+    // 否则会在 img 还没挂载时就误判“无流”，永远停在占位图。
+    liveSeen.value = {}
+    liveSince = Date.now()
     await loadVideoHealth(seq)
   } catch {
     // 取不到就退回"未配置"占位，别让面板一直停在"检测中"
