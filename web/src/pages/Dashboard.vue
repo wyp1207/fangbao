@@ -187,31 +187,12 @@ const videoRows = ref<{
   go2rtc_url: string | null; show_on_dashboard?: boolean; enabled?: boolean; dashboard_role?: string; url?: string
 }[]>([])
 
-/** 首页两路画面只认用户在摄像头管理里指定的角色，不再按名字猜 */
+/** X30 的两个视频通道在大屏固定绑定：可见光 / 热红外，不再做下拉切换 */
 const dashVideos = computed(() => videoRows.value.filter((v) => v.enabled !== false))
 const visibleVideo = computed(() =>
   dashVideos.value.find((v) => v.dashboard_role === 'visible') ?? null)
 const thermalVideo = computed(() =>
   dashVideos.value.find((v) => v.dashboard_role === 'thermal') ?? null)
-const videoChoices = computed(() =>
-  dashVideos.value.map((v) => ({ value: String(v.id), label: v.name })))
-async function setVideoRole(role: 'visible' | 'thermal', id: string) {
-  const current = role === 'visible' ? visibleVideo.value : thermalVideo.value
-  const targetId = id ? Number(id) : current?.id
-  if (!targetId) return
-  try {
-    await api.updateVideo(targetId, { dashboard_role: id ? role : 'none' })
-    const rows = await api.videos(Number(deviceId.value))
-    videoRows.value = rows as never
-    await loadVideoHealth()
-    toast(id ? '已切换画面' : '已关闭该画面', 'ok')
-  } catch (e) {
-    toast(e instanceof ApiError ? e.message : '切换失败', 'danger')
-  }
-}
-function onPickRole(role: 'visible' | 'thermal', e: Event) {
-  void setVideoRole(role, (e.target as HTMLSelectElement).value)
-}
 
 // 消息中心未读数（和消息页用同一个 localStorage 时间戳）
 const msgUnread = ref(0)
@@ -616,11 +597,8 @@ function healthOf(v: { id: number; url?: string; stream_name?: string } | null):
   return videoHealth.value[v.id] ?? { ok: false, reason: '检测中' }
 }
 
-function videoEmptyTitle(v: { id: number } | null): string {
-  if (!v) return '视频通道待启用'
-  const h = healthOf(v)
-  if (h.reason === '检测中') return '正在检测视频…'
-  return h.reason.includes('网关') ? '视频网关不可达' : '视频通道待启用'
+function videoEmptyTitle(_v: { id: number } | null): string {
+  return '视频通道待启用'
 }
 // 环境趋势：取第一台传感器的近 1 小时读数画折线（面板空白用它填上）
 const spark = ref<number[]>([])
@@ -820,7 +798,7 @@ const imageUrl = computed(() => (robot.currentMap && deviceId.value
   ? api.mapPng(Number(deviceId.value), robot.currentMap)
   : ''))
 // 地图面板 2D/3D 切换：2D 负责点选，3D 负责看空间关系（GLM/豆包建议的共存方式）
-const viewMode = ref<'2d' | '3d'>('2d')
+const viewMode = ref<'2d' | '3d'>('3d')
 
 const clock = computed(() => {
   const d = now.value
@@ -1160,22 +1138,9 @@ onBeforeUnmount(() => {
             </div>
             <div v-else class="embed-empty has-ph" :style="{ backgroundImage: `url(${PH_VISIBLE})` }">
               <em class="ph-badge" title="示例素材，不是现场画面">示例画面 · 占位</em>
-              <b>{{ videoEmptyTitle(visibleVideo) }}</b>
-              <span v-if="visibleVideo">原因：{{ healthOf(visibleVideo).reason }}</span>
-              <span v-else>真机联调后，在「设备管理 → 摄像头」勾选「首页显示」即自动呈现</span>
-              <div class="embed-acts">
-                <button type="button" v-if="visibleVideo" class="btn btn-sm" @click="loadVideoHealth()">重新探测</button>
-                <button type="button" class="btn btn-sm" @click="openUrl(visibleVideo)">更换地址</button>
-              </div>
+              <b>视频通道待启用</b>
             </div>
-            <label class="embed-cam" title="直接选这台设备的摄像头">
-              <span>画面</span>
-              <select :value="visibleVideo ? String(visibleVideo.id) : ''" @change="onPickRole('visible', $event)">
-                <option value="">不显示</option>
-                <option v-for="v in videoChoices" :key="v.value" :value="v.value">{{ v.label }}</option>
-              </select>
-            </label>
-            <button type="button" class="embed-expand" title="打开视频监控" @click="goVideo(visibleVideo)">打开全屏页 ↗</button>
+            <button v-if="visibleVideo" type="button" class="embed-expand" title="打开视频监控" @click="goVideo(visibleVideo)">打开全屏页 ↗</button>
           </div>
         </ScadaPanel>
 
@@ -1188,22 +1153,9 @@ onBeforeUnmount(() => {
             </div>
             <div v-else class="embed-empty has-ph" :style="{ backgroundImage: `url(${PH_THERMAL})` }">
               <em class="ph-badge" title="示例素材，不是现场画面">热成像示例 · 占位</em>
-              <b>{{ videoEmptyTitle(thermalVideo) }}</b>
-              <span v-if="thermalVideo">原因：{{ healthOf(thermalVideo).reason }}</span>
-              <span v-else>热像仪接上后，勾选「首页显示」即自动呈现</span>
-              <div class="embed-acts">
-                <button type="button" v-if="thermalVideo" class="btn btn-sm" @click="loadVideoHealth()">重新探测</button>
-                <button type="button" class="btn btn-sm" @click="openUrl(thermalVideo)">更换地址</button>
-              </div>
+              <b>视频通道待启用</b>
             </div>
-            <label class="embed-cam" title="直接选这台设备的热红外摄像头">
-              <span>画面</span>
-              <select :value="thermalVideo ? String(thermalVideo.id) : ''" @change="onPickRole('thermal', $event)">
-                <option value="">不显示</option>
-                <option v-for="v in videoChoices" :key="v.value" :value="v.value">{{ v.label }}</option>
-              </select>
-            </label>
-            <button type="button" class="embed-expand" title="打开视频监控" :disabled="!thermalVideo"
+            <button v-if="thermalVideo" type="button" class="embed-expand" title="打开视频监控"
                     @click="goVideo(thermalVideo)">打开全屏页 ↗</button>
           </div>
         </ScadaPanel>
@@ -2076,20 +2028,6 @@ onBeforeUnmount(() => {
   padding: 3px 8px; font-size: 11px; cursor: pointer;
 }
 .embed-expand:hover { border-color: #7fe9ff; color: #fff; }
-.embed-cam {
-  position: absolute; left: 8px; top: 34px; z-index: 3;
-  display: inline-flex; align-items: center; gap: 5px;
-  font-size: 11px; color: #cfe9ff;
-  background: rgba(0, 30, 62, 0.86);
-  border: 1px solid rgba(111, 227, 255, 0.38); border-radius: 4px;
-  padding: 2px 6px;
-}
-.embed-cam select {
-  max-width: 150px; height: 20px;
-  background: rgba(0, 20, 44, 0.9); color: #d9f4ff;
-  border: 1px solid rgba(111, 227, 255, 0.32); border-radius: 3px;
-  font-size: 11px; outline: none;
-}
 
 /* 近 7 日告警趋势柱 */
 .trend { position: relative; height: 46px; display: flex; align-items: stretch; gap: 4px; }
