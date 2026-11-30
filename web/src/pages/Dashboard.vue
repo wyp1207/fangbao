@@ -1149,7 +1149,6 @@ onBeforeUnmount(() => {
         <ScadaPanel
           v-if="!videoLeft"
           title="实时地图"
-          :right="`${points.length} 个点位`"
           class="grow map-panel"
         >
           <div class="map-frame">
