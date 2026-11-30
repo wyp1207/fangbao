@@ -602,7 +602,14 @@ async function loadVideoHealth(seq: number = videoSeq) {
     const res = await api.videoHealth(dev, ids)
     if (seq !== videoSeq) return
     const map: Record<number, { ok: boolean; reason: string }> = {}
-    for (const v of res.videos) map[v.id] = { ok: v.ok, reason: v.reason }
+    for (const v of res.videos) {
+      const prev = videoHealth.value[v.id]
+      // 本地看门狗已经判定无流/中断时，不用后端结果把它拉回“正常”，
+      // 否则刚回退占位又会被重新挂载成黑块。
+      map[v.id] = prev && (prev.reason === '无视频流' || prev.reason === '画面中断')
+        ? prev
+        : { ok: v.ok, reason: v.reason }
+    }
     videoHealth.value = map
   } catch { /* 探测失败按未知处理，不拦视频 */ }
 }
@@ -1020,10 +1027,36 @@ const serverTone = computed(() => (serverOk.value === null ? 'gold' : serverOk.v
 const linkText = computed(() => (serverOk.value === null ? '检测中' : serverOk.value ? '正常' : '异常'))
 
 let timers: number[] = []
+/** MJPEG 黑屏时 <img> 不一定报 error：8 秒没有首帧就回退占位，30 秒后重试。 */
+function watchVideoSignal() {
+  timers.push(window.setInterval(() => {
+    const now = Date.now()
+    for (const v of [visibleVideo.value, thermalVideo.value]) {
+      if (!v) continue
+      if (videoHealth.value[v.id]?.ok === false && videoHealth.value[v.id]?.reason === '无视频流') {
+        if (now < (liveRetryAt.value[v.id] ?? 0)) continue
+        const h = { ...videoHealth.value }
+        delete h[v.id]
+        videoHealth.value = h
+        const seen = { ...liveSeen.value }
+        delete seen[v.id]
+        liveSeen.value = seen
+        liveSince = now
+        continue
+      }
+      if (now - liveSince < 8000 || liveSeen.value[v.id]) continue
+      if (videoHealth.value[v.id]?.ok !== false) {
+        videoHealth.value = { ...videoHealth.value, [v.id]: { ok: false, reason: '无视频流' } }
+        liveRetryAt.value = { ...liveRetryAt.value, [v.id]: now + 30_000 }
+      }
+    }
+  }, 3000))
+}
 /** 首次挂载和切设备共用：时钟、未读、轨迹这些不重建的话，切车后就停了 */
 function startTimers() {
   timers.forEach((t) => window.clearInterval(t))
   timers = []
+  watchVideoSignal()
   timers.push(window.setInterval(loadEnv, 15000))
   timers.push(window.setInterval(() => {
     const anyBad = Object.values(videoHealth.value).some((h) => !h.ok)
@@ -1066,30 +1099,6 @@ onMounted(async () => {
   reloadForDevice(false)
   siteWatchReady = true
   void refreshMsgUnread()
-  // MJPEG 黑屏时 <img> 不一定报 error，8 秒没有首帧就回退占位图
-  timers.push(window.setInterval(() => {
-    const now = Date.now()
-    for (const v of [visibleVideo.value, thermalVideo.value]) {
-      if (!v) continue
-      // 无流后每 30 秒重试一次：相机恢复时 <img> 会重新挂载，不会永久停在占位
-      if (videoHealth.value[v.id]?.ok === false && videoHealth.value[v.id]?.reason === '无视频流') {
-        if (now < (liveRetryAt.value[v.id] ?? 0)) continue
-        const h = { ...videoHealth.value }
-        delete h[v.id]
-        videoHealth.value = h
-        const seen = { ...liveSeen.value }
-        delete seen[v.id]
-        liveSeen.value = seen
-        liveSince = now
-        continue
-      }
-      if (now - liveSince < 8000 || liveSeen.value[v.id]) continue
-      if (videoHealth.value[v.id]?.ok !== false) {
-        videoHealth.value = { ...videoHealth.value, [v.id]: { ok: false, reason: '无视频流' } }
-        liveRetryAt.value = { ...liveRetryAt.value, [v.id]: now + 30_000 }
-      }
-    }
-  }, 3000))
 })
 onBeforeUnmount(() => {
   stopMoveTimer()
