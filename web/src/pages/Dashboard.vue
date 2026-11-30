@@ -1033,7 +1033,16 @@ function watchVideoSignal() {
     const now = Date.now()
     for (const v of [visibleVideo.value, thermalVideo.value]) {
       if (!v) continue
-      if (videoHealth.value[v.id]?.ok === false && videoHealth.value[v.id]?.reason === '无视频流') {
+      // Chromium 对 multipart <img> 只在首帧触发一次 load，断流后也不会 error；
+      // 直接看 DOM 的 naturalWidth：出过帧后变成 0 就是黑块，立即回退占位。
+      const el = document.querySelector(`img.live-img[data-video-id="${v.id}"]`) as HTMLImageElement | null
+      if (el && liveSeen.value[v.id] && (!el.complete || el.naturalWidth === 0)) {
+        videoHealth.value = { ...videoHealth.value, [v.id]: { ok: false, reason: '画面中断' } }
+        liveRetryAt.value = { ...liveRetryAt.value, [v.id]: now + 30_000 }
+        continue
+      }
+      if (videoHealth.value[v.id]?.ok === false &&
+          (videoHealth.value[v.id]?.reason === '无视频流' || videoHealth.value[v.id]?.reason === '画面中断')) {
         if (now < (liveRetryAt.value[v.id] ?? 0)) continue
         const h = { ...videoHealth.value }
         delete h[v.id]
@@ -1191,7 +1200,7 @@ onBeforeUnmount(() => {
         <ScadaPanel v-if="videoLeft" title="可见光视频" tone="cyan" class="grow" body-class="no-pad">
           <div class="embed">
             <div v-if="visibleVideo && healthOf(visibleVideo).ok" class="live-box">
-              <img class="live-img" :src="liveSrc(visibleVideo)" alt="可见光实时画面"
+              <img class="live-img" :data-video-id="visibleVideo.id" :src="liveSrc(visibleVideo)" alt="可见光实时画面"
                    @error="onLiveError(visibleVideo)" @load="onLiveLoad(visibleVideo)" />
               <span class="live-clock" title="平台时间（画面 OSD 为相机时间）">{{ clock.time }}</span>
             </div>
@@ -1228,7 +1237,7 @@ onBeforeUnmount(() => {
         <ScadaPanel title="热红外视频" tone="gold" class="grow" body-class="no-pad">
           <div class="embed">
             <div v-if="thermalVideo && healthOf(thermalVideo).ok" class="live-box">
-              <img class="live-img" :src="liveSrc(thermalVideo)" alt="热红外实时画面"
+              <img class="live-img" :data-video-id="thermalVideo.id" :src="liveSrc(thermalVideo)" alt="热红外实时画面"
                    @error="onLiveError(thermalVideo)" @load="onLiveLoad(thermalVideo)" />
               <span class="live-clock" title="平台时间（画面 OSD 为相机时间）">{{ clock.time }}</span>
             </div>
@@ -1359,7 +1368,7 @@ onBeforeUnmount(() => {
         <ScadaPanel v-if="!videoLeft" title="可见光视频" tone="cyan" class="grow" body-class="no-pad">
           <div class="embed">
             <div v-if="visibleVideo && healthOf(visibleVideo).ok" class="live-box">
-              <img class="live-img" :src="liveSrc(visibleVideo)" alt="可见光实时画面"
+              <img class="live-img" :data-video-id="visibleVideo.id" :src="liveSrc(visibleVideo)" alt="可见光实时画面"
                    @error="onLiveError(visibleVideo)" @load="onLiveLoad(visibleVideo)" />
               <span class="live-clock" title="平台时间（画面 OSD 为相机时间）">{{ clock.time }}</span>
             </div>
