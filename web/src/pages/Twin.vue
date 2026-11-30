@@ -424,18 +424,26 @@ function buildRobot() {
   })
 
   // 四足机器狗：x 为车头方向，z 为左右，y 向上
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 0.42), orange)
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.22, 0.34), orange)
   torso.position.y = 0.62
   robotGroup.add(torso)
-  const belly = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.08, 0.34), dark)
+  const belly = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.08, 0.28), dark)
   belly.position.set(0, 0.49, 0)
   robotGroup.add(belly)
 
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.24, 0.28), orange)
-  head.position.set(0.6, 0.72, 0)
+  // 脖子向前上方抬，头才有“狗头”轮廓
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), dark)
+  neck.position.set(0.47, 0.7, 0)
+  neck.rotation.z = -0.35
+  robotGroup.add(neck)
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.24, 0.26), orange)
+  head.position.set(0.64, 0.8, 0)
   robotGroup.add(head)
-  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.18), dark)
-  snout.position.set(0.78, 0.67, 0)
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.1, 0.2), dark)
+  visor.position.set(0.8, 0.8, 0)
+  robotGroup.add(visor)
+  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.16), dark)
+  snout.position.set(0.82, 0.72, 0)
   robotGroup.add(snout)
   // 前置相机
   const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.08, 12), dark)
@@ -470,19 +478,20 @@ function buildRobot() {
 
   // 四条腿：大腿/小腿/脚，静态也有机器狗轮廓
   for (const fx of [0.34, -0.34]) {
-    for (const fz of [0.2, -0.2]) {
-      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.28, 10), joint)
-      upper.position.set(fx, 0.38, fz)
-      robotGroup.add(upper)
-      const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.026, 0.28, 10), dark)
-      lower.position.set(fx, 0.15, fz)
-      robotGroup.add(lower)
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.06, 0.11), dark)
-      foot.position.set(fx, 0.03, fz)
-      robotGroup.add(foot)
-      const hip = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), orange)
-      hip.position.set(fx, 0.52, fz)
+    for (const fz of [0.18, -0.18]) {
+      const hip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), orange)
+      hip.position.set(fx, 0.54, fz)
       robotGroup.add(hip)
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.038, 0.32, 10), joint)
+      upper.position.set(fx + (fx > 0 ? 0.03 : -0.03), 0.37, fz)
+      upper.rotation.z = fx > 0 ? -0.18 : 0.18
+      robotGroup.add(upper)
+      const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.026, 0.3, 10), dark)
+      lower.position.set(fx + (fx > 0 ? 0.07 : -0.07), 0.13, fz)
+      robotGroup.add(lower)
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.1), dark)
+      foot.position.set(fx + (fx > 0 ? 0.08 : -0.08), 0.03, fz)
+      robotGroup.add(foot)
     }
   }
 
@@ -505,8 +514,8 @@ function buildRobot() {
   lbl.position.y = 3.5
   robotGroup.add(lbl)
   const glow = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.75, 0.75, 0.02, 28),
-    new THREE.MeshBasicMaterial({ color: 0xff7a18, transparent: true, opacity: 0.35 }),
+    new THREE.CylinderGeometry(0.5, 0.5, 0.02, 28),
+    new THREE.MeshBasicMaterial({ color: 0xff7a18, transparent: true, opacity: 0.16 }),
   )
   glow.position.y = 0.01
   robotGroup.add(glow)
