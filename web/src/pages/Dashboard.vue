@@ -1033,6 +1033,9 @@ function watchVideoSignal() {
     const now = Date.now()
     for (const v of [visibleVideo.value, thermalVideo.value]) {
       if (!v) continue
+      const prev = videoHealth.value[v.id]
+      const localBad = !!prev && prev.ok === false &&
+        (prev.reason === '无视频流' || prev.reason === '画面中断')
       // Chromium 对 multipart <img> 只在首帧触发一次 load，断流后也不会 error；
       // 直接看 DOM 的 naturalWidth：出过帧后变成 0 就是黑块，立即回退占位。
       const el = document.querySelector(`img.live-img[data-video-id="${v.id}"]`) as HTMLImageElement | null
@@ -1041,8 +1044,7 @@ function watchVideoSignal() {
         liveRetryAt.value = { ...liveRetryAt.value, [v.id]: now + 30_000 }
         continue
       }
-      if (videoHealth.value[v.id]?.ok === false &&
-          (videoHealth.value[v.id]?.reason === '无视频流' || videoHealth.value[v.id]?.reason === '画面中断')) {
+      if (localBad) {
         if (now < (liveRetryAt.value[v.id] ?? 0)) continue
         const h = { ...videoHealth.value }
         delete h[v.id]
@@ -1054,7 +1056,8 @@ function watchVideoSignal() {
         continue
       }
       if (now - liveSince < 8000 || liveSeen.value[v.id]) continue
-      if (videoHealth.value[v.id]?.ok !== false) {
+      // 后端对直连源固定报 ok=false「未配置视频流」，这是误报，不能挡本地看门狗
+      if (!localBad) {
         videoHealth.value = { ...videoHealth.value, [v.id]: { ok: false, reason: '无视频流' } }
         liveRetryAt.value = { ...liveRetryAt.value, [v.id]: now + 30_000 }
       }
