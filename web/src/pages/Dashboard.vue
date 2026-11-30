@@ -1129,9 +1129,9 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 主体：左视频 / 中地图 / 右统计 -->
-    <div class="body" :class="{ swap: !videoLeft }">
+    <div class="body">
       <aside class="col left">
-        <ScadaPanel title="可见光视频" tone="cyan" class="grow" body-class="no-pad">
+        <ScadaPanel v-if="videoLeft" title="可见光视频" tone="cyan" class="grow" body-class="no-pad">
           <div class="embed">
             <div v-if="visibleVideo && healthOf(visibleVideo).ok" class="live-box">
               <img class="live-img" :src="liveSrc(visibleVideo)" alt="可见光实时画面"
@@ -1144,6 +1144,29 @@ onBeforeUnmount(() => {
             </div>
             <button v-if="visibleVideo" type="button" class="embed-expand" title="打开视频监控" @click="goVideo(visibleVideo)">打开全屏页 ↗</button>
           </div>
+        </ScadaPanel>
+
+        <ScadaPanel
+          v-if="!videoLeft"
+          title="实时地图"
+          :right="`${points.length} 个点位`"
+          class="grow map-panel"
+        >
+          <div class="map-frame">
+            <MapCanvas
+              v-show="viewMode === '2d'"
+              :map-meta="mapMeta" :image-url="imageUrl" :points="points"
+              :pose="pose" :stale="robot.stale || !robot.online" :trail="trail" dark
+            />
+            <Twin v-if="viewMode === '3d' && deviceId" :key="`${siteStore.currentSiteId}-${deviceId}-${robot.currentMap}-left`" compact />
+            <div class="view-toggle">
+              <button type="button" class="swap-btn" title="交换可见光视频与地图的位置"
+                      @click="videoLeft = !videoLeft">{{ videoLeft ? '视频靠左' : '地图靠左' }}</button>
+              <button type="button" :class="{ on: viewMode === '2d' }" @click="viewMode = '2d'">2D</button>
+              <button type="button" :class="{ on: viewMode === '3d' }" @click="viewMode = '3d'">3D</button>
+            </div>
+          </div>
+          <p v-if="mapError" class="red small">{{ mapError }}</p>
         </ScadaPanel>
 
         <ScadaPanel title="热红外视频" tone="gold" class="grow" body-class="no-pad">
@@ -1255,6 +1278,7 @@ onBeforeUnmount(() => {
 
       <main class="col center">
         <ScadaPanel
+          v-if="videoLeft"
           title="实时地图"
           :right="`${points.length} 个点位 · ${mapMeta?.resolution?.toFixed(3) ?? '—'} m/px`"
           class="grow map-panel"
@@ -1274,6 +1298,21 @@ onBeforeUnmount(() => {
             </div>
           </div>
           <p v-if="mapError" class="red small">{{ mapError }}</p>
+        </ScadaPanel>
+
+        <ScadaPanel v-if="!videoLeft" title="可见光视频" tone="cyan" class="grow" body-class="no-pad">
+          <div class="embed">
+            <div v-if="visibleVideo && healthOf(visibleVideo).ok" class="live-box">
+              <img class="live-img" :src="liveSrc(visibleVideo)" alt="可见光实时画面"
+                   @error="onLiveError(visibleVideo)" @load="onLiveLoad(visibleVideo)" />
+              <span class="live-clock" title="平台时间（画面 OSD 为相机时间）">{{ clock.time }}</span>
+            </div>
+            <div v-else class="embed-empty has-ph" :style="{ backgroundImage: `url(${PH_VISIBLE})` }">
+              <em class="ph-badge" title="示例素材，不是现场画面">示例画面 · 占位</em>
+              <b>视频通道待启用</b>
+            </div>
+            <button v-if="visibleVideo" type="button" class="embed-expand" title="打开视频监控" @click="goVideo(visibleVideo)">打开全屏页 ↗</button>
+          </div>
         </ScadaPanel>
 
         <section class="rt">
@@ -1754,20 +1793,14 @@ onBeforeUnmount(() => {
 .body {
   position: relative;
   display: grid;
-  /* 左栏宽 1.2 倍（视频更大），中栏吃掉剩余，右栏固定居右 */
-  grid-template-columns: clamp(388px, 26.9vw, 477px) minmax(0, 1fr) clamp(330px, 22.9vw, 411px);
+  /* 可见光与地图等宽；换位只交换这两个面板，热红外留在左栏 */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) clamp(330px, 22.9vw, 411px);
   grid-template-rows: minmax(0, 1fr);
   gap: 10px;
   padding: 10px 12px;
   min-height: 0;
 }
 .body { min-height: 0; }
-/* 换位：地图占左窄栏，视频进中间大区；右栏不动 */
-.col.left { order: 1; }
-.col.center { order: 2; }
-.col.right { order: 3; }
-.body.swap .col.center { order: 1; }
-.body.swap .col.left { order: 2; }
 .col { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .grow { flex: 1; min-height: 0; }
 .left .panel.grow { flex: 1 1 0; }   /* 可见光/热红外等高 */
