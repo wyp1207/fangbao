@@ -11,6 +11,8 @@ const props = defineProps<{
   trail?: { x: number; y: number }[]
   /** 深色大屏模式：底图反色成黑底青灰栅格（浅色 SLAM 图直接贴会刺眼） */
   dark?: boolean
+  /** 首页小地图：只留底图，不显示图例/坐标/比例尺 */
+  compact?: boolean
 }>()
 
 const canvas = ref<HTMLCanvasElement | null>(null)
@@ -322,28 +324,28 @@ onBeforeUnmount(() => ro?.disconnect())
       @mouseleave="onLeave"
     />
 
-    <div class="hud layers">
+    <div v-if="!compact" class="hud layers">
       <label><input v-model="showPoints" type="checkbox" @change="draw" />点位</label>
       <label><input v-model="showLabels" type="checkbox" @change="draw" />标签</label>
       <label><input v-model="showTrail" type="checkbox" @change="draw" />轨迹</label>
     </div>
 
-    <div class="hud legend">
+    <div v-if="!compact" class="hud legend">
       <span><i class="k point" />点位 {{ points.length }}</span>
       <span><i class="k robot" />机器人</span>
       <span><i class="k trail" />轨迹</span>
     </div>
 
-    <div class="hud meta">
+    <div v-if="!compact" class="hud meta">
       <span v-if="mapMeta">{{ mapMeta.resolution?.toFixed(3) }} m/px · {{ mapMeta.width }}×{{ mapMeta.height }}</span>
     </div>
 
-    <div class="hud coords num">
+    <div v-if="!compact" class="hud coords num">
       <span v-if="hover">X {{ hover.x.toFixed(2) }} · Y {{ hover.y.toFixed(2) }} m</span>
       <span v-else class="muted">滚轮缩放 · 拖拽平移</span>
     </div>
 
-    <div class="hud scalebar">
+    <div v-if="!compact" class="hud scalebar">
       <i />
       <span class="num">{{ scaleLabel }}</span>
     </div>

@@ -411,20 +411,90 @@ function buildPoints(list: any[]) {
 function buildRobot() {
   if (!scene) return
   robotGroup = new THREE.Group()
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(0.9, 0.45, 1.15),
-    new THREE.MeshStandardMaterial({ color: 0xff7a18, emissive: 0xff5a00, emissiveIntensity: 0.5, metalness: 0.3, roughness: 0.4 }),
+
+  const orange = new THREE.MeshStandardMaterial({
+    color: 0xff7a18, emissive: 0xff5a00, emissiveIntensity: 0.45,
+    metalness: 0.35, roughness: 0.42,
+  })
+  const dark = new THREE.MeshStandardMaterial({
+    color: 0x1b2733, metalness: 0.55, roughness: 0.38,
+  })
+  const joint = new THREE.MeshStandardMaterial({
+    color: 0x394b5e, metalness: 0.7, roughness: 0.3,
+  })
+
+  // 四足机器狗：x 为车头方向，z 为左右，y 向上
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 0.42), orange)
+  torso.position.y = 0.62
+  robotGroup.add(torso)
+  const belly = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.08, 0.34), dark)
+  belly.position.set(0, 0.49, 0)
+  robotGroup.add(belly)
+
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.24, 0.28), orange)
+  head.position.set(0.6, 0.72, 0)
+  robotGroup.add(head)
+  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.18), dark)
+  snout.position.set(0.78, 0.67, 0)
+  robotGroup.add(snout)
+  // 前置相机
+  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.08, 12), dark)
+  lens.rotation.z = Math.PI / 2
+  lens.position.set(0.86, 0.79, 0)
+  robotGroup.add(lens)
+  const lensGlass = new THREE.Mesh(
+    new THREE.CircleGeometry(0.032, 16),
+    new THREE.MeshBasicMaterial({ color: 0x53e6ff }),
   )
-  body.position.y = 0.55
-  robotGroup.add(body)
-  // 朝向箭头（+x 为车头）
+  lensGlass.rotation.y = Math.PI / 2
+  lensGlass.position.set(0.902, 0.79, 0)
+  robotGroup.add(lensGlass)
+
+  // 顶部激光雷达
+  const lidar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 20), dark)
+  lidar.position.set(0.02, 0.78, 0)
+  robotGroup.add(lidar)
+  const lidarTop = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.02, 20), joint)
+  lidarTop.position.set(0.02, 0.83, 0)
+  robotGroup.add(lidarTop)
+
+  // 尾巴/天线
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.38, 10), dark)
+  tail.rotation.z = 0.7
+  tail.position.set(-0.55, 0.82, 0)
+  robotGroup.add(tail)
+  const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10),
+    new THREE.MeshBasicMaterial({ color: 0xffd166 }))
+  tailTip.position.set(-0.68, 0.98, 0)
+  robotGroup.add(tailTip)
+
+  // 四条腿：大腿/小腿/脚，静态也有机器狗轮廓
+  for (const fx of [0.34, -0.34]) {
+    for (const fz of [0.2, -0.2]) {
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.28, 10), joint)
+      upper.position.set(fx, 0.38, fz)
+      robotGroup.add(upper)
+      const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.026, 0.28, 10), dark)
+      lower.position.set(fx, 0.15, fz)
+      robotGroup.add(lower)
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.06, 0.11), dark)
+      foot.position.set(fx, 0.03, fz)
+      robotGroup.add(foot)
+      const hip = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), orange)
+      hip.position.set(fx, 0.52, fz)
+      robotGroup.add(hip)
+    }
+  }
+
+  // 朝向箭头（保留，远看能判断车头）
   const nose = new THREE.Mesh(
-    new THREE.ConeGeometry(0.16, 0.4, 12),
+    new THREE.ConeGeometry(0.12, 0.26, 12),
     new THREE.MeshBasicMaterial({ color: 0xffd166 }),
   )
   nose.rotation.z = -Math.PI / 2
-  nose.position.set(0.72, 0.55, 0)
+  nose.position.set(0.98, 0.62, 0)
   robotGroup.add(nose)
+
   const beacon = new THREE.Mesh(
     new THREE.CylinderGeometry(0.03, 0.03, 3.2, 8),
     new THREE.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: 0.5 }),
@@ -979,7 +1049,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .twin { position: absolute; inset: 0; }
 .twin.compact { position: relative; height: 100%; }
-.twin.compact .hud { font-size: 10px; padding: 4px 8px; gap: 8px; }
+.twin.compact .hud { display: none; }
 /* 全屏 /twin 是绝对定位到视口，HUD top:12 会被 54px 顶栏遮住 */
 .twin:not(.compact) .hud { top: 66px; }
 .stage { position: relative; width: 100%; height: 100%; background: #050810; overflow: hidden; }

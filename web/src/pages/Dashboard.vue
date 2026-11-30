@@ -1156,7 +1156,7 @@ onBeforeUnmount(() => {
             <MapCanvas
               v-show="viewMode === '2d'"
               :map-meta="mapMeta" :image-url="imageUrl" :points="points"
-              :pose="pose" :stale="robot.stale || !robot.online" :trail="trail" dark
+              :pose="pose" :stale="robot.stale || !robot.online" :trail="trail" dark compact
             />
             <Twin v-if="viewMode === '3d' && deviceId" :key="`${siteStore.currentSiteId}-${deviceId}-${robot.currentMap}-left`" compact />
             <div class="view-toggle">
@@ -1287,7 +1287,7 @@ onBeforeUnmount(() => {
             <MapCanvas
               v-show="viewMode === '2d'"
               :map-meta="mapMeta" :image-url="imageUrl" :points="points"
-              :pose="pose" :stale="robot.stale || !robot.online" :trail="trail" dark
+              :pose="pose" :stale="robot.stale || !robot.online" :trail="trail" dark compact
             />
             <Twin v-if="viewMode === '3d' && deviceId" :key="`${siteStore.currentSiteId}-${deviceId}-${robot.currentMap}`" compact />
             <div class="view-toggle">
