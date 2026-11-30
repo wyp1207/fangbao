@@ -235,6 +235,8 @@ function reloadForDevice(showToast = false) {
   const seq = ++videoSeq
   // 先清掉上一台车的探活结果：旧图不能再渲染，新结果回来前统一显示"检测中"
   videoHealth.value = {}
+  liveSeen.value = {}
+  liveSince = Date.now()
   // 轨迹/报错属于上一台车，切车先清掉
   trail.value = []
   mapError.value = ''
@@ -407,6 +409,10 @@ function reconnectLive(v: { id: number } | null) {
 }
 
 const liveFails = ref<Record<number, number>>({})
+// 首帧到达时间：浏览器 <img> 播 MJPEG 时，如果上游一直没帧，通常不会触发 error，
+// 只会停在黑屏。用 8 秒没首帧判定为「无视频流」，回退到占位图。
+const liveSeen = ref<Record<number, number>>({})
+let liveSince = Date.now()
 
 function onLiveError(v: { id: number } | null) {
   if (!v) return
@@ -422,8 +428,13 @@ function onLiveError(v: { id: number } | null) {
 }
 
 function onLiveLoad(v: { id: number } | null) {
-  if (v && liveFails.value[v.id]) {
+  if (!v) return
+  liveSeen.value = { ...liveSeen.value, [v.id]: Date.now() }
+  if (liveFails.value[v.id]) {
     liveFails.value = { ...liveFails.value, [v.id]: 0 }
+  }
+  if (videoHealth.value[v.id] && !videoHealth.value[v.id].ok) {
+    videoHealth.value = { ...videoHealth.value, [v.id]: { ok: true, reason: '直连 MJPEG' } }
   }
 }
 // 换流：直接列出 go2rtc 里现有的流，选一个就改这路视频源
@@ -593,7 +604,11 @@ function healthOf(v: { id: number; url?: string; stream_name?: string } | null):
   if (!v) return { ok: false, reason: '未配置视频源' }
   // 没有 go2rtc 流名时首页走 MJPEG 直连；能不能出图由 img 的 load/error 决定，
   // 不再拿 go2rtc 健康检查把直连源误判成“未配置”。
-  if (v.url && !v.stream_name) return { ok: true, reason: '直连 MJPEG' }
+  if (v.url && !v.stream_name) {
+    const h = videoHealth.value[v.id]
+    if (h) return h
+    return { ok: true, reason: '直连 MJPEG' }
+  }
   return videoHealth.value[v.id] ?? { ok: false, reason: '检测中' }
 }
 
@@ -1042,6 +1057,16 @@ onMounted(async () => {
   reloadForDevice(false)
   siteWatchReady = true
   void refreshMsgUnread()
+  // MJPEG 黑屏时 <img> 不一定报 error，8 秒没有首帧就回退占位图
+  timers.push(window.setInterval(() => {
+    if (Date.now() - liveSince < 8000) return
+    for (const v of [visibleVideo.value, thermalVideo.value]) {
+      if (!v || liveSeen.value[v.id]) continue
+      if (videoHealth.value[v.id]?.ok !== false) {
+        videoHealth.value = { ...videoHealth.value, [v.id]: { ok: false, reason: '无视频流' } }
+      }
+    }
+  }, 3000))
 })
 onBeforeUnmount(() => {
   stopMoveTimer()
