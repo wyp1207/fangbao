@@ -236,6 +236,7 @@ function reloadForDevice(showToast = false) {
   // 先清掉上一台车的探活结果：旧图不能再渲染，新结果回来前统一显示"检测中"
   videoHealth.value = {}
   liveSeen.value = {}
+  liveRetryAt.value = {}
   liveSince = Date.now()
   // 轨迹/报错属于上一台车，切车先清掉
   trail.value = []
@@ -412,6 +413,7 @@ const liveFails = ref<Record<number, number>>({})
 // 首帧到达时间：浏览器 <img> 播 MJPEG 时，如果上游一直没帧，通常不会触发 error，
 // 只会停在黑屏。用 8 秒没首帧判定为「无视频流」，回退到占位图。
 const liveSeen = ref<Record<number, number>>({})
+const liveRetryAt = ref<Record<number, number>>({})
 let liveSince = Date.now()
 
 function onLiveError(v: { id: number } | null) {
@@ -582,6 +584,7 @@ async function loadVideoRows(seq: number) {
     // 视频源列表（尤其 X30）可能十几秒才回来；首帧看门狗从这一刻开始计时，
     // 否则会在 img 还没挂载时就误判“无流”，永远停在占位图。
     liveSeen.value = {}
+    liveRetryAt.value = {}
     liveSince = Date.now()
     await loadVideoHealth(seq)
   } catch {
@@ -610,7 +613,9 @@ function healthOf(v: { id: number; url?: string; stream_name?: string } | null):
   // 不再拿 go2rtc 健康检查把直连源误判成“未配置”。
   if (v.url && !v.stream_name) {
     const h = videoHealth.value[v.id]
-    if (h) return h
+    // 后端 /videos/health 对没有 go2rtc 流名的直连源固定报 ok=false，
+    // 这不是“取流失败”；只有本地看门狗（无首帧/画面中断）才允许挡画面。
+    if (h && (h.reason === '无视频流' || h.reason === '画面中断')) return h
     return { ok: true, reason: '直连 MJPEG' }
   }
   return videoHealth.value[v.id] ?? { ok: false, reason: '检测中' }
@@ -1063,11 +1068,25 @@ onMounted(async () => {
   void refreshMsgUnread()
   // MJPEG 黑屏时 <img> 不一定报 error，8 秒没有首帧就回退占位图
   timers.push(window.setInterval(() => {
-    if (Date.now() - liveSince < 8000) return
+    const now = Date.now()
     for (const v of [visibleVideo.value, thermalVideo.value]) {
-      if (!v || liveSeen.value[v.id]) continue
+      if (!v) continue
+      // 无流后每 30 秒重试一次：相机恢复时 <img> 会重新挂载，不会永久停在占位
+      if (videoHealth.value[v.id]?.ok === false && videoHealth.value[v.id]?.reason === '无视频流') {
+        if (now < (liveRetryAt.value[v.id] ?? 0)) continue
+        const h = { ...videoHealth.value }
+        delete h[v.id]
+        videoHealth.value = h
+        const seen = { ...liveSeen.value }
+        delete seen[v.id]
+        liveSeen.value = seen
+        liveSince = now
+        continue
+      }
+      if (now - liveSince < 8000 || liveSeen.value[v.id]) continue
       if (videoHealth.value[v.id]?.ok !== false) {
         videoHealth.value = { ...videoHealth.value, [v.id]: { ok: false, reason: '无视频流' } }
+        liveRetryAt.value = { ...liveRetryAt.value, [v.id]: now + 30_000 }
       }
     }
   }, 3000))
