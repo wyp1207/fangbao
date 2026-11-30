@@ -11,7 +11,7 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    include: ['tests/**/*.spec.ts'],
+    include: ['tests/*.spec.ts'],
     globals: true,
     // 组件里有 ResizeObserver / matchMedia，jsdom 没有，统一兜一下
     setupFiles: ['tests/setup.ts'],
