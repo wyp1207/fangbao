@@ -1029,13 +1029,30 @@ const linkText = computed(() => (serverOk.value === null ? '检测中' : serverO
 let timers: number[] = []
 /** MJPEG 黑屏时 <img> 不一定报 error：8 秒没有首帧就回退占位，30 秒后重试。 */
 function watchVideoSignal() {
-  timers.push(window.setInterval(() => {
+  timers.push(window.setInterval(async () => {
     const now = Date.now()
+    // 断流后 <img> 会冻结最后一帧，naturalWidth 仍是 1920，DOM 层看不出来；
+    // 用后端共享转码流的 last_frame_ts 判断“多久没新帧”。
+    let stats: Record<string, unknown>[] = []
+    let statsOk = false
+    try { stats = await api.videoStreamStats(); statsOk = true } catch { /* 统计失败不阻断本地判定 */ }
+    const ageOf = (id: number): number | null => {
+      const row = stats.find((x) => Number(x.video_id) === id)
+      if (!row || row.running === false) return null
+      const age = Number(row.age_s)
+      return Number.isFinite(age) ? age : null
+    }
     for (const v of [visibleVideo.value, thermalVideo.value]) {
       if (!v) continue
       const prev = videoHealth.value[v.id]
       const localBad = !!prev && prev.ok === false &&
         (prev.reason === '无视频流' || prev.reason === '画面中断')
+      const age = ageOf(v.id)
+      if (liveSeen.value[v.id] && statsOk && (age === null || age > 5)) {
+        videoHealth.value = { ...videoHealth.value, [v.id]: { ok: false, reason: '画面中断' } }
+        liveRetryAt.value = { ...liveRetryAt.value, [v.id]: now + 30_000 }
+        continue
+      }
       // Chromium 对 multipart <img> 只在首帧触发一次 load，断流后也不会 error；
       // 直接看 DOM 的 naturalWidth：出过帧后变成 0 就是黑块，立即回退占位。
       const el = document.querySelector(`img.live-img[data-video-id="${v.id}"]`) as HTMLImageElement | null
