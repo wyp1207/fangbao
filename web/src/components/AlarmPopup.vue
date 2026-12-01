@@ -116,8 +116,9 @@ onBeforeUnmount(() => {
       显示 {{ visible.length }} / {{ total }} 条
       <b v-if="pending.length">+{{ pending.length }}</b>
     </div>
-    <TransitionGroup name="alarm-stack" tag="div" class="alarm-stack-list">
-      <div v-for="it in visible" :key="it.alarm.id" class="alarm-pop"
+    <div class="alarm-stack-list" :style="{ height: `${visible.length * 118}px` }">
+      <div v-for="(it, idx) in visible" :key="it.alarm.id" class="alarm-pop"
+           :style="{ top: `${idx * 118}px` }"
            :class="it.alarm.level === 'critical' ? 'critical' : 'warn'"
            role="button" tabindex="0" title="点击查看告警详情"
            @click="openDetail(it)" @keydown.enter="openDetail(it)">
@@ -135,7 +136,7 @@ onBeforeUnmount(() => {
         </div>
         <i class="ap-progress" />
       </div>
-    </TransitionGroup>
+    </div>
   </div>
 </template>
 
@@ -145,8 +146,7 @@ onBeforeUnmount(() => {
   width: 322px; display: flex; flex-direction: column; gap: 6px;
   pointer-events: none;
 }
-.alarm-stack-list { position: relative; display: flex; flex-direction: column; gap: 6px; }
-.alarm-stack-leave-active { position: absolute; left: 0; right: 0; }
+.alarm-stack-list { position: relative; }
 .alarm-stack-head {
   align-self: flex-end; font-size: 10px; color: #ffd76a;
   background: rgba(4, 22, 44, .82); border: 1px solid rgba(255, 207, 63, .45);
@@ -154,7 +154,7 @@ onBeforeUnmount(() => {
 }
 .alarm-stack-head b { margin-left: 4px; color: #fff; }
 .alarm-pop {
-  position: relative; width: 100%; height: 112px;
+  position: absolute; left: 0; right: 0; height: 112px;
   display: grid; grid-template-columns: minmax(0, 1fr) 42%;
   overflow: hidden; cursor: pointer; pointer-events: auto;
   background: rgba(4, 22, 44, 0.75);
@@ -162,6 +162,8 @@ onBeforeUnmount(() => {
   border: 1px solid rgba(255, 207, 63, 0.75);
   border-radius: 6px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), 0 0 18px rgba(255, 190, 40, 0.18);
+  transition: top .24s ease;
+  animation: ap-in .28s ease-out;
 }
 .alarm-pop.critical { border-color: rgba(255, 77, 79, 0.9); box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 20px rgba(255,77,79,.28); }
 .alarm-pop.warn { border-color: rgba(255, 207, 63, 0.85); }
@@ -181,9 +183,5 @@ onBeforeUnmount(() => {
 }
 .alarm-pop.critical .ap-progress { background: linear-gradient(90deg, #ff6b63, #ff2f2f); }
 @keyframes ap-progress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-.alarm-stack-enter-active { transition: opacity .28s ease, transform .28s ease; }
-.alarm-stack-enter-from { opacity: 0; transform: translateX(28px); }
-/* 退场不做 280ms 渐隐：卡片立即移除，DOM 严格 ≤3；剩余卡片用 move 平滑上移 */
-.alarm-pop.alarm-stack-leave-active { position: absolute; left: 0; right: 0; }
-.alarm-stack-move { transition: transform .24s ease; }
+@keyframes ap-in { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: translateX(0); } }
 </style>
