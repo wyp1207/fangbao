@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * 新告警弹窗：设置里开启「告警弹窗」后，新告警在右上角出现 1.5 秒。
+ * 新告警弹窗：设置里开启「告警弹窗」后，新告警在右上角逐条出现 2.5 秒。
+ * 一次来多条（例如 .170 同时推多路）会排队播放，不再只显示最后一条。
  * 点击跳到告警详情（/alarms?focus=id）。
  */
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -13,6 +14,9 @@ const robot = useRobotStore()
 const enabled = ref(false)
 const current = ref<AlarmItem | null>(null)
 const shot = ref<AiResultItem | null>(null)
+const queue = ref<AlarmItem[]>([])
+const queueTotal = ref(0)
+const queueDone = ref(0)
 let lastId = 0
 let hideTimer: ReturnType<typeof setTimeout> | undefined
 let settingsTimer: ReturnType<typeof setInterval> | undefined
@@ -24,22 +28,44 @@ function close() {
   shot.value = null
 }
 
+function clearQueue() {
+  queue.value = []
+  queueTotal.value = 0
+  queueDone.value = 0
+  close()
+}
+
 async function loadSetting() {
   try {
     const res = await api.settings()
     enabled.value = res.values['alarm.popup_enabled'] === true
+    if (!enabled.value) clearQueue()
   } catch { /* 设置读不到就不弹 */ }
 }
 
-function show(a: AlarmItem) {
-  if (!enabled.value) return
+function showNext() {
+  if (!enabled.value || !queue.value.length) {
+    queueTotal.value = 0
+    queueDone.value = 0
+    close()
+    return
+  }
+  const a = queue.value.shift() as AlarmItem
+  queueDone.value += 1
   current.value = a
   shot.value = null
   void api.aiResultByAlarm(a.id).then((r) => {
     if (current.value?.id === a.id) shot.value = r
   }).catch(() => { /* 非 AI 告警没有证据图 */ })
   if (hideTimer) clearTimeout(hideTimer)
-  hideTimer = setTimeout(close, 1500)
+  hideTimer = setTimeout(showNext, 2500)
+}
+
+function show(a: AlarmItem) {
+  if (!enabled.value) return
+  queue.value.push(a)
+  queueTotal.value += 1
+  if (!current.value) showNext()
 }
 
 watch(() => robot.alarms, (list) => {
@@ -48,12 +74,14 @@ watch(() => robot.alarms, (list) => {
   if (!lastId) { lastId = max; return }   // 首次加载不把历史告警弹一遍
   const fresh = list.filter((a) => a.id > lastId)
   lastId = max
-  if (fresh.length) show(fresh.sort((a, b) => a.id - b.id)[fresh.length - 1])
+  if (fresh.length) {
+    for (const a of fresh.sort((a, b) => a.id - b.id)) show(a)
+  }
 }, { deep: true })
 
 function openDetail() {
   const id = current.value?.id
-  close()
+  clearQueue()
   if (id) router.push({ name: 'alarms', query: { focus: String(id) } })
 }
 
@@ -76,7 +104,7 @@ onMounted(() => {
   settingsTimer = setInterval(loadSetting, 30_000)
 })
 onBeforeUnmount(() => {
-  if (hideTimer) clearTimeout(hideTimer)
+  clearQueue()
   if (settingsTimer) clearInterval(settingsTimer)
 })
 </script>
@@ -94,6 +122,7 @@ onBeforeUnmount(() => {
           <span v-if="current.priority"> · {{ current.priority }}</span>
         </div>
       </div>
+      <div v-if="queueTotal > 1" class="ap-count">{{ queueDone }}/{{ queueTotal }}</div>
       <div class="ap-pic">
         <img v-if="shot?.image" :src="shot.image" alt="告警证据" />
         <span v-else class="ap-nopic">无图</span>
@@ -124,13 +153,18 @@ onBeforeUnmount(() => {
 .ap-type { font-size: 12px; color: #cfe8ff; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ap-level { margin-top: auto; font-size: 11px; color: #ffd76a; }
 .alarm-pop.critical .ap-level { color: #ff9a97; }
+.ap-count {
+  position: absolute; top: 6px; right: 50%; transform: translateX(50%);
+  font-size: 10px; color: #ffd76a; background: rgba(0, 0, 0, .35);
+  padding: 1px 7px; border-radius: 8px; pointer-events: none;
+}
 .ap-pic { position: relative; background: rgba(0, 12, 26, 0.55); display: grid; place-items: center; overflow: hidden; }
 .ap-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ap-nopic { font-size: 11px; color: #7f9bb8; }
 .ap-progress {
   position: absolute; left: 0; bottom: 0; height: 2px; width: 100%;
   background: linear-gradient(90deg, #ffd76a, #ff8a3c);
-  transform-origin: left; animation: ap-progress 1.5s linear forwards;
+  transform-origin: left; animation: ap-progress 2.5s linear forwards;
 }
 .alarm-pop.critical .ap-progress { background: linear-gradient(90deg, #ff6b63, #ff2f2f); }
 @keyframes ap-in { from { transform: translateX(28px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
