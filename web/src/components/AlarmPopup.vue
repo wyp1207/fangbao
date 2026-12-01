@@ -145,7 +145,8 @@ onBeforeUnmount(() => {
   width: 322px; display: flex; flex-direction: column; gap: 6px;
   pointer-events: none;
 }
-.alarm-stack-list { display: flex; flex-direction: column; gap: 6px; }
+.alarm-stack-list { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.alarm-stack-leave-active { position: absolute; left: 0; right: 0; }
 .alarm-stack-head {
   align-self: flex-end; font-size: 10px; color: #ffd76a;
   background: rgba(4, 22, 44, .82); border: 1px solid rgba(255, 207, 63, .45);
