@@ -3,7 +3,7 @@ import { api, type AlarmItem, type MapMeta, type StatusSnapshot } from '@/api'
 
 const POLL_MS = 1000
 const WS_RETRY_MS = 3000
-const ALARM_EVERY = 5 // 每 5 次轮询刷一次告警，够用且省请求
+const ALARM_EVERY = 2 // 每 2 次轮询刷一次告警（约 2s），弹窗要尽量接近实时
 
 let ws: WebSocket | null = null
 
