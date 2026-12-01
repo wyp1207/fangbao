@@ -181,7 +181,9 @@ onBeforeUnmount(() => {
 }
 .alarm-pop.critical .ap-progress { background: linear-gradient(90deg, #ff6b63, #ff2f2f); }
 @keyframes ap-progress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-.alarm-stack-enter-active, .alarm-stack-leave-active { transition: opacity .28s ease, transform .28s ease; }
-.alarm-stack-enter-from, .alarm-stack-leave-to { opacity: 0; transform: translateX(28px); }
-.alarm-stack-move { transition: transform .28s ease; }
+.alarm-stack-enter-active { transition: opacity .28s ease, transform .28s ease; }
+.alarm-stack-enter-from { opacity: 0; transform: translateX(28px); }
+/* 退场不做 280ms 渐隐：卡片立即移除，DOM 严格 ≤3；剩余卡片用 move 平滑上移 */
+.alarm-pop.alarm-stack-leave-active { position: absolute; left: 0; right: 0; }
+.alarm-stack-move { transition: transform .24s ease; }
 </style>
