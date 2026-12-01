@@ -1,71 +1,74 @@
 <script setup lang="ts">
 /**
- * 新告警弹窗：设置里开启「告警弹窗」后，新告警在右上角逐条出现 2.5 秒。
- * 一次来多条（例如 .170 同时推多路）会排队播放，不再只显示最后一条。
- * 点击跳到告警详情（/alarms?focus=id）。
+ * 新告警弹窗：设置里开启「告警弹窗」后，新告警在右上角轮播。
+ * - 单条：显示 2.5 秒
+ * - 2 条及以上：最多同时显示 3 条，按 2.5 秒轮播下一批，带 +N 提示
+ * 点击任意一条跳到 /alarms?focus=id
  */
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, type AiResultItem, type AlarmItem } from '@/api'
 import { useRobotStore } from '@/stores/robot'
 
+type PopupItem = { alarm: AlarmItem; shot: AiResultItem | null }
+
 const router = useRouter()
 const robot = useRobotStore()
 const enabled = ref(false)
-const current = ref<AlarmItem | null>(null)
-const shot = ref<AiResultItem | null>(null)
-const queue = ref<AlarmItem[]>([])
-const queueTotal = ref(0)
-const queueDone = ref(0)
+const visible = ref<PopupItem[]>([])
+const pending = ref<AlarmItem[]>([])
+const total = ref(0)
 let lastId = 0
-let hideTimer: ReturnType<typeof setTimeout> | undefined
+let rotateTimer: ReturnType<typeof setTimeout> | undefined
 let settingsTimer: ReturnType<typeof setInterval> | undefined
 
-function close() {
-  if (hideTimer) clearTimeout(hideTimer)
-  hideTimer = undefined
-  current.value = null
-  shot.value = null
-}
-
-function clearQueue() {
-  queue.value = []
-  queueTotal.value = 0
-  queueDone.value = 0
-  close()
+function clearAll() {
+  if (rotateTimer) clearTimeout(rotateTimer)
+  rotateTimer = undefined
+  visible.value = []
+  pending.value = []
+  total.value = 0
 }
 
 async function loadSetting() {
   try {
     const res = await api.settings()
     enabled.value = res.values['alarm.popup_enabled'] === true
-    if (!enabled.value) clearQueue()
+    if (!enabled.value) clearAll()
   } catch { /* 设置读不到就不弹 */ }
 }
 
-function showNext() {
-  if (!enabled.value || !queue.value.length) {
-    queueTotal.value = 0
-    queueDone.value = 0
-    close()
+function rotate() {
+  rotateTimer = undefined
+  if (!pending.value.length) {
+    clearAll()
     return
   }
-  const a = queue.value.shift() as AlarmItem
-  queueDone.value += 1
-  current.value = a
-  shot.value = null
-  void api.aiResultByAlarm(a.id).then((r) => {
-    if (current.value?.id === a.id) shot.value = r
-  }).catch(() => { /* 非 AI 告警没有证据图 */ })
-  if (hideTimer) clearTimeout(hideTimer)
-  hideTimer = setTimeout(showNext, 2500)
+  visible.value.shift()
+  pump()
+}
+
+/** 最多同时 3 张；第 3 张之后进入 pending，2.5 秒轮播下一张 */
+function pump() {
+  while (visible.value.length < 3 && pending.value.length) {
+    const a = pending.value.shift() as AlarmItem
+    const item: PopupItem = { alarm: a, shot: null }
+    visible.value.push(item)
+    void api.aiResultByAlarm(a.id).then((r) => {
+      const hit = visible.value.find((x) => x.alarm.id === a.id)
+      if (hit) hit.shot = r
+    }).catch(() => { /* 非 AI 告警没有证据图 */ })
+  }
+  if (visible.value.length && !rotateTimer) {
+    rotateTimer = setTimeout(rotate, 2500)
+  }
 }
 
 function show(a: AlarmItem) {
   if (!enabled.value) return
-  queue.value.push(a)
-  queueTotal.value += 1
-  if (!current.value) showNext()
+  pending.value.push(a)
+  total.value += 1
+  pump()
 }
 
 watch(() => robot.alarms, (list) => {
@@ -74,29 +77,27 @@ watch(() => robot.alarms, (list) => {
   if (!lastId) { lastId = max; return }   // 首次加载不把历史告警弹一遍
   const fresh = list.filter((a) => a.id > lastId)
   lastId = max
-  if (fresh.length) {
-    for (const a of fresh.sort((a, b) => a.id - b.id)) show(a)
-  }
+  for (const a of fresh.sort((a, b) => a.id - b.id)) show(a)
 }, { deep: true })
 
-function openDetail() {
-  const id = current.value?.id
-  clearQueue()
-  if (id) router.push({ name: 'alarms', query: { focus: String(id) } })
+function openDetail(item: PopupItem) {
+  const id = item.alarm.id
+  clearAll()
+  router.push({ name: 'alarms', query: { focus: String(id) } })
 }
 
 function timeText(s: string | null | undefined): string {
   return (s ?? '').replace('T', ' ').slice(5, 19)
 }
 
-function cameraText(): string {
-  if (shot.value?.camera_name) return shot.value.camera_name
-  return current.value?.message?.split(' ')[0] || '—'
+function cameraText(it: PopupItem): string {
+  if (it.shot?.camera_name) return it.shot.camera_name
+  return it.alarm.message?.split(' ')[0] || '—'
 }
 
-function typeText(): string {
-  if (shot.value?.algorithm_name) return shot.value.algorithm_name
-  return current.value?.message?.replace(/^[^ ]+\s*检测到\s*/, '') || current.value?.metric || '—'
+function typeText(it: PopupItem): string {
+  if (it.shot?.algorithm_name) return it.shot.algorithm_name
+  return it.alarm.message?.replace(/^[^ ]+\s*检测到\s*/, '') || it.alarm.metric || '—'
 }
 
 onMounted(() => {
@@ -104,71 +105,82 @@ onMounted(() => {
   settingsTimer = setInterval(loadSetting, 30_000)
 })
 onBeforeUnmount(() => {
-  clearQueue()
+  clearAll()
   if (settingsTimer) clearInterval(settingsTimer)
 })
 </script>
 
 <template>
-  <transition name="alarm-pop">
-    <div v-if="current" class="alarm-pop" :class="current.level === 'critical' ? 'critical' : 'warn'"
-         role="button" tabindex="0" title="点击查看告警详情"
-         @click="openDetail" @keydown.enter="openDetail">
-      <div class="ap-main">
-        <div class="ap-time">{{ timeText(current.started_at) }}</div>
-        <div class="ap-cam">{{ cameraText() }}</div>
-        <div class="ap-type">{{ typeText() }}</div>
-        <div class="ap-level">{{ current.level === 'critical' ? '严重' : '提醒' }}
-          <span v-if="current.priority"> · {{ current.priority }}</span>
-        </div>
-      </div>
-      <div v-if="queueTotal > 1" class="ap-count">{{ queueDone }}/{{ queueTotal }}</div>
-      <div class="ap-pic">
-        <img v-if="shot?.image" :src="shot.image" alt="告警证据" />
-        <span v-else class="ap-nopic">无图</span>
-      </div>
-      <i class="ap-progress" />
+  <div v-if="visible.length" class="alarm-stack">
+    <div v-if="total > 1" class="alarm-stack-head">
+      显示 {{ visible.length }} / {{ total }} 条
+      <b v-if="pending.length">+{{ pending.length }}</b>
     </div>
-  </transition>
+    <TransitionGroup name="alarm-stack" tag="div" class="alarm-stack-list">
+      <div v-for="it in visible" :key="it.alarm.id" class="alarm-pop"
+           :class="it.alarm.level === 'critical' ? 'critical' : 'warn'"
+           role="button" tabindex="0" title="点击查看告警详情"
+           @click="openDetail(it)" @keydown.enter="openDetail(it)">
+        <div class="ap-main">
+          <div class="ap-time">{{ timeText(it.alarm.started_at) }}</div>
+          <div class="ap-cam">{{ cameraText(it) }}</div>
+          <div class="ap-type">{{ typeText(it) }}</div>
+          <div class="ap-level">{{ it.alarm.level === 'critical' ? '严重' : '提醒' }}
+            <span v-if="it.alarm.priority"> · {{ it.alarm.priority }}</span>
+          </div>
+        </div>
+        <div class="ap-pic">
+          <img v-if="it.shot?.image" :src="it.shot.image" alt="告警证据" />
+          <span v-else class="ap-nopic">无图</span>
+        </div>
+        <i class="ap-progress" />
+      </div>
+    </TransitionGroup>
+  </div>
 </template>
 
 <style scoped>
-.alarm-pop {
+.alarm-stack {
   position: fixed; right: 18px; top: 86px; z-index: 420;
-  width: 322px; height: 200px;
-  display: grid; grid-template-columns: minmax(0, 1fr) 44%;
-  gap: 0; overflow: hidden; cursor: pointer;
+  width: 322px; display: flex; flex-direction: column; gap: 6px;
+  pointer-events: none;
+}
+.alarm-stack-list { display: flex; flex-direction: column; gap: 6px; }
+.alarm-stack-head {
+  align-self: flex-end; font-size: 10px; color: #ffd76a;
+  background: rgba(4, 22, 44, .82); border: 1px solid rgba(255, 207, 63, .45);
+  border-radius: 9px; padding: 2px 8px; pointer-events: auto;
+}
+.alarm-stack-head b { margin-left: 4px; color: #fff; }
+.alarm-pop {
+  position: relative; width: 100%; height: 112px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 42%;
+  overflow: hidden; cursor: pointer; pointer-events: auto;
   background: rgba(4, 22, 44, 0.75);
   backdrop-filter: blur(7px);
   border: 1px solid rgba(255, 207, 63, 0.75);
   border-radius: 6px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), 0 0 18px rgba(255, 190, 40, 0.18);
-  animation: ap-in 0.28s ease-out;
 }
 .alarm-pop.critical { border-color: rgba(255, 77, 79, 0.9); box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 20px rgba(255,77,79,.28); }
 .alarm-pop.warn { border-color: rgba(255, 207, 63, 0.85); }
-.ap-main { padding: 12px 12px 10px; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.ap-time { font-size: 11px; color: #9fd2ff; font-variant-numeric: tabular-nums; }
-.ap-cam { font-size: 13px; font-weight: 700; color: #eaf7ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ap-type { font-size: 12px; color: #cfe8ff; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.ap-level { margin-top: auto; font-size: 11px; color: #ffd76a; }
+.ap-main { padding: 8px 10px 7px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ap-time { font-size: 10px; color: #9fd2ff; font-variant-numeric: tabular-nums; }
+.ap-cam { font-size: 12px; font-weight: 700; color: #eaf7ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-type { font-size: 11px; color: #cfe8ff; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ap-level { margin-top: auto; font-size: 10px; color: #ffd76a; }
 .alarm-pop.critical .ap-level { color: #ff9a97; }
-.ap-count {
-  position: absolute; top: 6px; right: 50%; transform: translateX(50%);
-  font-size: 10px; color: #ffd76a; background: rgba(0, 0, 0, .35);
-  padding: 1px 7px; border-radius: 8px; pointer-events: none;
-}
 .ap-pic { position: relative; background: rgba(0, 12, 26, 0.55); display: grid; place-items: center; overflow: hidden; }
 .ap-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.ap-nopic { font-size: 11px; color: #7f9bb8; }
+.ap-nopic { font-size: 10px; color: #7f9bb8; }
 .ap-progress {
   position: absolute; left: 0; bottom: 0; height: 2px; width: 100%;
   background: linear-gradient(90deg, #ffd76a, #ff8a3c);
   transform-origin: left; animation: ap-progress 2.5s linear forwards;
 }
 .alarm-pop.critical .ap-progress { background: linear-gradient(90deg, #ff6b63, #ff2f2f); }
-@keyframes ap-in { from { transform: translateX(28px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
 @keyframes ap-progress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-.alarm-pop-leave-active { transition: opacity 0.22s ease, transform 0.22s ease; }
-.alarm-pop-leave-to { opacity: 0; transform: translateX(20px); }
+.alarm-stack-enter-active, .alarm-stack-leave-active { transition: opacity .28s ease, transform .28s ease; }
+.alarm-stack-enter-from, .alarm-stack-leave-to { opacity: 0; transform: translateX(28px); }
+.alarm-stack-move { transition: transform .28s ease; }
 </style>
