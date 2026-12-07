@@ -51,8 +51,11 @@ export function useIdleSessionGuard() {
     try {
       const res = await api.settings()
       const v = res.values as Record<string, unknown>
-      // 先看总开关，再取分钟数；关掉后 idleMinutes 不再起作用
-      enabled = v['security.idle_lock_enabled'] !== false
+      // 只有明确 true 才启用；字段缺失/为 false 都不锁（避免旧缓存或后端缺字段把人锁住）
+      enabled = v['security.idle_lock_enabled'] === true
+      if (!enabled) {
+        try { sessionStorage.removeItem(CACHE_KEY) } catch { /* 隐私模式忽略 */ }
+      }
       const n = Number(v['security.idle_minutes'])
       idleMinutes = Number.isFinite(n) && n > 0 ? n : FALLBACK_MINUTES
       try {
