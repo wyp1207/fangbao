@@ -1219,7 +1219,12 @@ onBeforeUnmount(() => {
       <aside class="col left">
         <ScadaPanel v-if="videoLeft" title="可见光视频" tone="cyan" class="grow" body-class="no-pad">
           <div class="embed">
-            <div v-if="visibleVideo && healthOf(visibleVideo).ok" class="live-box">
+            <div v-if="visibleVideo && visibleVideo.go2rtc_url" class="live-box">
+              <iframe class="live-frame" :src="visibleVideo.go2rtc_url"
+                      allow="autoplay; fullscreen" title="可见光 go2rtc 实时画面" />
+              <span class="live-clock" title="平台时间（画面 OSD 为相机时间）">{{ clock.time }}</span>
+            </div>
+            <div v-else-if="visibleVideo && healthOf(visibleVideo).ok" class="live-box">
               <img class="live-img" :data-video-id="visibleVideo.id" :src="liveSrc(visibleVideo)" alt="可见光实时画面"
                    @error="onLiveError(visibleVideo)" @load="onLiveLoad(visibleVideo)" />
               <span class="live-clock" title="平台时间（画面 OSD 为相机时间）">{{ clock.time }}</span>
@@ -1256,7 +1261,12 @@ onBeforeUnmount(() => {
 
         <ScadaPanel title="热红外视频" tone="gold" class="grow" body-class="no-pad">
           <div class="embed">
-            <div v-if="thermalVideo && healthOf(thermalVideo).ok" class="live-box">
+            <div v-if="thermalVideo && thermalVideo.go2rtc_url" class="live-box">
+              <iframe class="live-frame" :src="thermalVideo.go2rtc_url"
+                      allow="autoplay; fullscreen" title="热红外 go2rtc 实时画面" />
+              <span class="live-clock" title="平台时间（画面 OSD 为相机时间）">{{ clock.time }}</span>
+            </div>
+            <div v-else-if="thermalVideo && healthOf(thermalVideo).ok" class="live-box">
               <img class="live-img" :data-video-id="thermalVideo.id" :src="liveSrc(thermalVideo)" alt="热红外实时画面"
                    @error="onLiveError(thermalVideo)" @load="onLiveLoad(thermalVideo)" />
               <span class="live-clock" title="平台时间（画面 OSD 为相机时间）">{{ clock.time }}</span>
@@ -1387,7 +1397,12 @@ onBeforeUnmount(() => {
 
         <ScadaPanel v-if="!videoLeft" title="可见光视频" tone="cyan" class="grow" body-class="no-pad">
           <div class="embed">
-            <div v-if="visibleVideo && healthOf(visibleVideo).ok" class="live-box">
+            <div v-if="visibleVideo && visibleVideo.go2rtc_url" class="live-box">
+              <iframe class="live-frame" :src="visibleVideo.go2rtc_url"
+                      allow="autoplay; fullscreen" title="可见光 go2rtc 实时画面" />
+              <span class="live-clock" title="平台时间（画面 OSD 为相机时间）">{{ clock.time }}</span>
+            </div>
+            <div v-else-if="visibleVideo && healthOf(visibleVideo).ok" class="live-box">
               <img class="live-img" :data-video-id="visibleVideo.id" :src="liveSrc(visibleVideo)" alt="可见光实时画面"
                    @error="onLiveError(visibleVideo)" @load="onLiveLoad(visibleVideo)" />
               <span class="live-clock" title="平台时间（画面 OSD 为相机时间）">{{ clock.time }}</span>
