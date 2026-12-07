@@ -1219,7 +1219,7 @@ onBeforeUnmount(() => {
       <aside class="col left">
         <ScadaPanel v-if="videoLeft" title="可见光视频" tone="cyan" class="grow" body-class="no-pad">
           <div class="embed">
-            <div v-if="visibleVideo && visibleVideo.go2rtc_url" class="live-box">
+            <div v-if="visibleVideo && visibleVideo.go2rtc_url && healthOf(visibleVideo).ok" class="live-box">
               <iframe class="live-frame" :src="visibleVideo.go2rtc_url"
                       allow="autoplay; fullscreen" title="可见光 go2rtc 实时画面" />
               <span class="live-clock" title="平台时间（画面 OSD 为相机时间）">{{ clock.time }}</span>
@@ -1261,7 +1261,7 @@ onBeforeUnmount(() => {
 
         <ScadaPanel title="热红外视频" tone="gold" class="grow" body-class="no-pad">
           <div class="embed">
-            <div v-if="thermalVideo && thermalVideo.go2rtc_url" class="live-box">
+            <div v-if="thermalVideo && thermalVideo.go2rtc_url && healthOf(thermalVideo).ok" class="live-box">
               <iframe class="live-frame" :src="thermalVideo.go2rtc_url"
                       allow="autoplay; fullscreen" title="热红外 go2rtc 实时画面" />
               <span class="live-clock" title="平台时间（画面 OSD 为相机时间）">{{ clock.time }}</span>
@@ -1397,7 +1397,7 @@ onBeforeUnmount(() => {
 
         <ScadaPanel v-if="!videoLeft" title="可见光视频" tone="cyan" class="grow" body-class="no-pad">
           <div class="embed">
-            <div v-if="visibleVideo && visibleVideo.go2rtc_url" class="live-box">
+            <div v-if="visibleVideo && visibleVideo.go2rtc_url && healthOf(visibleVideo).ok" class="live-box">
               <iframe class="live-frame" :src="visibleVideo.go2rtc_url"
                       allow="autoplay; fullscreen" title="可见光 go2rtc 实时画面" />
               <span class="live-clock" title="平台时间（画面 OSD 为相机时间）">{{ clock.time }}</span>
