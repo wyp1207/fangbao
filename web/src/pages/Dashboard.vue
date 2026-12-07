@@ -1044,6 +1044,10 @@ function watchVideoSignal() {
     }
     for (const v of [visibleVideo.value, thermalVideo.value]) {
       if (!v) continue
+      // WebRTC iframe 没有 MJPEG 的 <img> load 事件，liveSeen 永远为空；
+      // 这里若继续走“8s 无首帧=无流”会把在线 iframe 误判并卸载。WebRTC 的
+      // 可用性交给 /videos/health 轮询（下面 startTimers 每 10s 一次）。
+      if (v.go2rtc_url) continue
       const prev = videoHealth.value[v.id]
       const localBad = !!prev && prev.ok === false &&
         (prev.reason === '无视频流' || prev.reason === '画面中断')
