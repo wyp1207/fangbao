@@ -45,9 +45,9 @@ export function useIdleSessionGuard() {
   let enabled = cached ? cached.enabled : false
   let idleMinutes = cached ? cached.minutes : FALLBACK_MINUTES
 
-  async function loadSetting() {
+  async function loadSetting(): Promise<boolean> {
     // 未登录不请求 /settings：首访 401 会触发全局拦截，把 /login 误标成 expired=1
-    if (!auth.user) return
+    if (!auth.user) return false
     try {
       const res = await api.settings()
       const v = res.values as Record<string, unknown>
@@ -61,8 +61,10 @@ export function useIdleSessionGuard() {
       try {
         sessionStorage.setItem(CACHE_KEY, JSON.stringify({ enabled, minutes: idleMinutes }))
       } catch { /* 隐私模式忽略 */ }
+      return true
     } catch {
       // 读不到：有缓存就用缓存；没有就保持“不锁”，等下次恢复再读
+      return false
     }
   }
 
@@ -71,6 +73,11 @@ export function useIdleSessionGuard() {
     const idle = (Date.now() - lastActive) / 60000
     if (idle < idleMinutes) return
     lastActive = Date.now()
+
+    // 锁屏前再确认一次服务端设置：旧标签页/旧缓存里 enabled 可能是 true，
+    // 用户已经在设置页关掉定时锁屏时，不能因为缓存旧值继续锁人。
+    const ok = await loadSetting()
+    if (!ok || !enabled) return
 
     // 空闲超时 = 锁屏，不是退出登录。
     // 值班大屏半夜没人看，退出登录等于把现场画面关掉；锁屏既保护操作权限又能继续显示。
