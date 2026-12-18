@@ -31,7 +31,7 @@ SCHEMA: dict[str, dict[str, Any]] = {
         "group": "告警", "effect": "超过这么久没收到机器人数据判定为通信中断",
     },
     "alarm.dedupe_s": {
-        "label": "同类告警去重窗口（秒）", "type": "int", "default": 60, "min": 10, "max": 3600,
+        "label": "同类告警去重窗口（秒）", "type": "float", "default": 60, "min": 1.0, "max": 3600,
         "group": "告警", "effect": "同一指标在窗口内不重复产生告警",
     },
     "alarm.sustain_s": {
