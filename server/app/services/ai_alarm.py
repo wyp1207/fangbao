@@ -40,7 +40,22 @@ log = logging.getLogger(__name__)
 ROBOT_CAMERA_IDS_ENV = "AI_ROBOT_CAMERA_IDS"
 DEFAULT_ROBOT_CAMERA_IDS = (12, 13, 14)
 ROBOT_ID = 2                       # 机器人台账里 dog 的 id
-DEDUPE_S = 60.0                    # 同相机同算法的静默窗口
+DEDUPE_S = 60.0                    # 同相机同算法的静默窗口（缺省值）
+
+
+def _dedupe_s() -> float:
+    """AI 告警去重窗口读系统设置 alarm.dedupe_s，别写死 60s。
+
+    之前界面有「同类告警去重窗口」，但 AI 这条路径固定用 60s，用户改设置不生效。
+    读不到设置时退回 60s，不影响告警主流程。
+    """
+    try:
+        from app.api.v1.settings import load_all
+
+        n = float(load_all().get("alarm.dedupe_s", DEDUPE_S))
+        return max(0.0, min(3600.0, n))
+    except Exception:  # noqa: BLE001
+        return DEDUPE_S
 
 # 顺序有意义：先按 P1 判，避免"安全帽"之类名字误落进 P1 的正则/子串
 P1_ALGORITHMS = ("火焰", "烟雾", "行人闯入", "消防通道堵塞")
@@ -117,7 +132,7 @@ def evaluate(db: Session, result: AiResult, *, now: float | None = None,
     key = (camera_id, algorithm)
     with _lock:
         last = _last_raised.get(key)
-        if last is not None and ts - last < DEDUPE_S:
+        if last is not None and ts - last < _dedupe_s():
             return None
         # 先占位再调用：同一帧并发到两个请求时，也只允许一个真正建告警
         _last_raised[key] = ts
