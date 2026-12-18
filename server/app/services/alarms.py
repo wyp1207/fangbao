@@ -378,10 +378,13 @@ class AlarmStore:
         dkey = dedupe_key or metric
         if self._is_shelved(metric):
             return None
+        # 与遥测路径共用 alarm.dedupe_s；写死 60s 会导致设置里改成 10s 后
+        # ai_alarm 放行、这里又拒绝，表现为“10s 后仍不建新告警”。
+        dedupe_s = self._cfg()["dedupe"]
         now = time.monotonic()
         with self._lock:
             last = self._last_raised.get(dkey)
-            if last is not None and now - last < self.dedupe_s:
+            if last is not None and now - last < dedupe_s:
                 return None
             self._last_raised[dkey] = now
             alarm = Alarm(id=0, metric=metric, level=level, message=message, value=value)
