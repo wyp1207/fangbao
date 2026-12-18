@@ -919,7 +919,7 @@ const envCells = computed(() => {
       label: KIND_TEXT[s.kind] ?? s.name,
       count,
       unit: s.unit,
-      value: stale || s.value === null ? null : fmtEnv(s.value),
+      value: s.value === null ? null : fmtEnv(s.value),
       stale,
       age,
       ageText,
