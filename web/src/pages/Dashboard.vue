@@ -1532,6 +1532,7 @@ onBeforeUnmount(() => {
               </span>
               <span class="env-value" v-if="e.value !== null">
                 {{ e.value }}<small>{{ e.unit }}</small>
+                <em v-if="e.stale" class="env-age">{{ e.ageText }}</em>
               </span>
               <span class="env-value empty" v-else>
                 --<small>{{ e.unit }}</small>
